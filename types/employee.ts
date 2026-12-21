@@ -1,4 +1,5 @@
 export type EmployeeRole =| "ORGANIZATION_OWNER"| "ADMIN"| "MANAGER"| "EMPLOYEE"| "VIEWER";
+export type InvitationStatus = | "PENDING"| "ACCEPTED"| "EXPIRED"| "REVOKED";
 
 export interface Employee {
   user_id: string;
@@ -30,4 +31,34 @@ export interface Invitation {
 export interface CreateInvitationResponse {
   message: string;
   invitation: Invitation;
+}
+
+export interface InvitationListItem {
+  id: string;
+  email: string;
+  role: EmployeeRole;
+  status: InvitationStatus;
+  expires_at: string;
+  created_at: string;
+}
+
+export interface InvitationListResponse {
+  total: number;
+  invitations: InvitationListItem[];
+}
+
+export interface ResendInvitationResponse {
+  message: string;
+  invitation: Invitation;
+}
+
+export interface RevokeInvitationResponse {
+  message: string;
+  invitation: {
+    id: string;
+    email: string;
+    role: EmployeeRole;
+    status: InvitationStatus;
+    expires_at: string;
+  };
 }

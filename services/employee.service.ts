@@ -1,5 +1,6 @@
 import api from "@/services/api";
 import type {EmployeeRole, EmployeeListResponse,CreateInvitationRequest,CreateInvitationResponse } from "@/types/employee";
+import {InvitationListResponse,ResendInvitationResponse,RevokeInvitationResponse,} from "@/types/employee";
 
 export interface UpdateEmployeeRoleRequest{
   role: EmployeeRole;
@@ -32,5 +33,20 @@ export const reactivateEmployee = async (userId: string) => {
 
 export const removeEmployee = async (userId: string) => {
   const response = await api.delete(`/organizations/members/${userId}`);
+  return response.data;
+};
+
+export const getInvitations = async () => {
+  const response = await api.get<InvitationListResponse>("/invitations");
+  return response.data;
+};
+
+export const resendInvitation = async (invitationId: string) => {
+  const response = await api.post<ResendInvitationResponse>(`/invitations/${invitationId}/resend`);
+  return response.data;
+};
+
+export const revokeInvitation = async (invitationId: string) => {
+  const response = await api.patch<RevokeInvitationResponse>(`/invitations/${invitationId}/revoke`);
   return response.data;
 };

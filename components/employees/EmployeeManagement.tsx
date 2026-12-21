@@ -4,6 +4,7 @@ import { useState } from "react";
 import { UserPlus } from "lucide-react";
 import EmployeeTable from "@/components/employees/EmployeeTable";
 import InviteEmployeeModal from "@/components/employees/InviteEmployeeModal";
+import PendingInvitationsTable from "./PendingInvitationsTable";
 
 export default function EmployeeManagement() {
   const [isInviteOpen, setIsInviteOpen] = useState(false);
@@ -27,6 +28,9 @@ export default function EmployeeManagement() {
         </button>
       </div>
       <EmployeeTable />
+      <div className="border-t border-slate-200 pt-8">
+        <PendingInvitationsTable />
+      </div>
       <InviteEmployeeModal
         isOpen={isInviteOpen}
         onClose={() => setIsInviteOpen(false)}
