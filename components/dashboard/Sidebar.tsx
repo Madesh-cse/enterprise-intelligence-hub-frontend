@@ -40,7 +40,7 @@ const navigation: { title: string; items: NavItem[] }[] = [
   {
     title: "KNOWLEDGE",
     items: [
-      { label: "Knowledge Base", href: "/dashboard/knowledge", icon: Database },
+      { label: "Knowledge Base", href: "/dashboard/knowledge-base", icon: Database },
       { label: "Documents", href: "/dashboard/documents", icon: FileText },
       { label: "Collections", href: "/dashboard/collections", icon: Folder },
       { label: "Data Sources", href: "/dashboard/sources", icon: Plug },
