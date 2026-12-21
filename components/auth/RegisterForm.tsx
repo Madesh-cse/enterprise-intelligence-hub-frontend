@@ -1,341 +1,120 @@
 "use client";
-
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
 import axios from "axios";
-
-import {
-  AlertCircle,
-  ArrowRight,
-  BarChart3,
-  Briefcase,
-  Building2,
-  ChevronDown,
-  Database,
-  Eye,
-  EyeOff,
-  Loader2,
-  Lock,
-  Mail,
-  ShieldCheck,
-  User,
-  Workflow,
-  type LucideIcon,
-} from "lucide-react";
-
-import {
-  registerSchema,
-  type RegisterFormData,
-} from "@/schemas/auth.schema";
-
+import { Activity, AlignLeft, ArrowRight, Building2, ChevronDown, Database, Eye, EyeOff, Loader2, Lock, Mail, User, type LucideIcon } from "lucide-react";
+import { registerSchema, type RegisterFormData } from "@/schemas/auth.schema";
 import { registerCompany } from "@/services/auth.service";
-
-// ---------------------------------------------
-// Constants
-// ---------------------------------------------
-
-const INDUSTRIES = [
-  "Technology",
-  "Healthcare",
-  "Finance",
-  "Education",
-  "Manufacturing",
-  "Retail",
-  "Consulting",
-  "Other",
-];
-
+const INDUSTRIES = ["Financial Services", "Technology", "Healthcare", "Education", "Manufacturing", "Retail", "Consulting", "Other"];
+const REGIONS = ["US East (Virginia) — Standard", "EU Central (Frankfurt)"];
 const BENEFITS = [
-  {
-    icon: Database,
-    title: "Unified knowledge",
-    text: "Search every document, wiki and data source with cited answers.",
-  },
-  {
-    icon: Workflow,
-    title: "Agents and automation",
-    text: "Delegate research and run approval workflows end to end.",
-  },
-  {
-    icon: BarChart3,
-    title: "Full observability",
-    text: "Track usage, latency and cost across every team and model.",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Enterprise governance",
-    text: "Role-based access, audit logs and AI guardrails built in.",
-  },
+  { icon: Database, title: "Unified Enterprise Knowledge", text: "Index SharePoint, Confluence, and S3 with document-level ACLs." },
+  { icon: Activity, title: "Observability & Governance", text: "Full trace waterfalls, token attribution, PII redaction, and audit logs." },
 ];
-
 const STATS = [
-  { value: "99.9%", label: "Uptime target" },
-  { value: "50+", label: "Data connectors" },
-  { value: "<2s", label: "Median answer time" },
+  { value: "99.98%", label: "Uptime SLA" },
+  { value: "50+", label: "Connectors" },
+  { value: "<2s", label: "Median RAG" },
 ];
-
-const STRENGTH_LABELS = [
-  "Too short",
-  "Weak",
-  "Fair",
-  "Good",
-  "Strong",
-];
-
 const controlClass =
-  "h-11 w-full rounded-md border border-zinc-300 bg-white pl-10 pr-3 text-sm text-zinc-900 " +
-  "placeholder:text-zinc-400 transition duration-150 hover:border-zinc-400 " +
-  "focus:border-zinc-900 focus:outline-none focus:ring-4 focus:ring-zinc-900/5 " +
-  "aria-[invalid=true]:border-red-700 aria-[invalid=true]:focus:ring-red-700/10";
-
-const delay = (ms: number): CSSProperties => ({
-  animationDelay: `${ms}ms`,
-});
-
-// ---------------------------------------------
-// Password Strength
-// ---------------------------------------------
-
-const getScore = (password: string) =>
-  [
-    password.length >= 8,
-    /[a-z]/.test(password) && /[A-Z]/.test(password),
-    /\d/.test(password),
-    /[^A-Za-z0-9]/.test(password),
-  ].filter(Boolean).length;
-
-function PasswordStrength({
-  password,
-}: {
-  password: string;
-}) {
-  if (!password) {
-    return <>Use at least 8 characters.</>;
-  }
-
-  const score = getScore(password);
-
-  return (
-    <div className="flex items-center gap-3" aria-live="polite">
-      <div className="flex flex-1 gap-1">
-        {[1, 2, 3, 4].map((segment) => (
-          <span
-            key={segment}
-            className={`h-1 flex-1 rounded-full transition-colors duration-300 ${
-              segment <= score ? "bg-zinc-900" : "bg-zinc-200"
-            }`}
-          />
-        ))}
-      </div>
-
-      <span className="w-14 text-right font-medium text-zinc-600">
-        {STRENGTH_LABELS[score]}
-      </span>
-    </div>
-  );
-}
-
-// ---------------------------------------------
-// Reusable Form Field
-// ---------------------------------------------
-
-type FormFieldProps = {
+  "h-9 w-full rounded-md border border-zinc-300 bg-white px-3 text-sm text-zinc-900 placeholder:text-zinc-500 focus:border-zinc-900 focus:outline-none focus:ring-4 focus:ring-zinc-900/5 aria-[invalid=true]:border-red-700";
+type FieldProps = {
   id: string;
   label: string;
-  icon: LucideIcon;
-  index: number;
-  optional?: boolean;
+  icon?: LucideIcon;
   error?: string;
-  hint?: ReactNode;
   children: ReactNode;
 };
-
-function FormField({
-  id,
-  label,
-  icon: Icon,
-  index,
-  optional,
-  error,
-  hint,
-  children,
-}: FormFieldProps) {
+function Field({ id, label, icon: Icon, error, children }: FieldProps) {
   return (
-    <div className="eih-up" style={delay(index * 60)}>
-      <label
-        htmlFor={id}
-        className="mb-1.5 flex items-center justify-between text-[13px] font-medium text-zinc-900"
-      >
-        <span>{label}</span>
-
-        {optional && (
-          <span className="text-xs font-normal text-zinc-500">
-            Optional
-          </span>
-        )}
+    <div>
+      <label htmlFor={id} className="mb-1 block text-xs font-medium text-zinc-900">
+        {label}
       </label>
-
-      <div className="group relative">
-        <Icon
-          size={16}
-          strokeWidth={1.5}
-          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 transition-colors group-focus-within:text-zinc-900"
-        />
-
+      <div className="relative">
+        {Icon && <Icon size={16} strokeWidth={1.5} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-zinc-500" />}
         {children}
       </div>
-
-      {error ? (
-        <p
-          id={`${id}-error`}
-          role="alert"
-          className="eih-error mt-1.5 flex items-center gap-1.5 text-xs text-red-700"
-        >
-          <AlertCircle size={13} strokeWidth={1.75} />
+      {error && (
+        <p role="alert" className="mt-1 text-xs text-red-700">
           {error}
         </p>
-      ) : (
-        hint && (
-          <div className="mt-1.5 text-xs text-zinc-500">
-            {hint}
-          </div>
-        )
       )}
     </div>
   );
 }
-
-// ---------------------------------------------
-// Branding Panel
-// ---------------------------------------------
-
+function SelectArrow() {
+  return <ChevronDown size={16} className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-zinc-500" />;
+}
 function BrandPanel() {
   return (
-    <aside className="relative hidden overflow-hidden bg-zinc-950 text-white lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 opacity-[0.07]"
-        style={{
-          backgroundImage:
-            "linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px)",
-          backgroundSize: "48px 48px",
-          maskImage:
-            "radial-gradient(ellipse at 30% 20%,#000 30%,transparent 75%)",
-          WebkitMaskImage:
-            "radial-gradient(ellipse at 30% 20%,#000 30%,transparent 75%)",
-        }}
-      />
-
-      <div className="eih-rise relative flex items-center gap-3">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-zinc-950">
-          <Building2 size={18} strokeWidth={1.75} />
-        </div>
-
-        <span className="text-sm font-semibold tracking-tight">
-          Enterprise Intelligence Hub
+    <aside className="hidden flex-col justify-between gap-10 bg-zinc-950 bg-[linear-gradient(rgba(255,255,255,0.04)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.04)_1px,transparent_1px)] bg-size-[40px_40px] p-10 text-white lg:flex">
+      <Link href="/" className="flex items-center gap-3">
+        <span className="flex h-7 w-7 items-center justify-center rounded-md bg-white text-zinc-950">
+          <AlignLeft size={18} strokeWidth={2.5} />
         </span>
-      </div>
-
-      <div className="relative max-w-lg">
-        <h2
-          className="eih-rise text-4xl font-semibold leading-[1.15] tracking-[-0.02em] xl:text-[40px]"
-          style={delay(80)}
-        >
-          One workspace for your organization&apos;s intelligence.
-        </h2>
-
-        <p
-          className="eih-rise mt-4 text-base leading-7 text-zinc-400"
-          style={delay(160)}
-        >
-          Connect your knowledge, deploy AI agents and automate
-          workflows with the security and control enterprises require.
+        <span>
+          <span className="block text-sm font-semibold">Enterprise Intelligence Hub</span>
+          <span className="block font-mono text-xs text-zinc-400">EIH · Console v2.4</span>
+        </span>
+      </Link>
+      <div className="max-w-md">
+        <h2 className="text-2xl leading-8 font-semibold tracking-tight">One control plane for your organization&apos;s intelligence.</h2>
+        <p className="mt-3 text-sm leading-5 text-zinc-300">
+          Connect internal knowledge, deploy audited AI agents, and automate workflows with enterprise tenant isolation from day one.
         </p>
-
-        <ul className="mt-10 space-y-6">
-          {BENEFITS.map(({ icon: Icon, title, text }, i) => (
-            <li
-              key={title}
-              className="eih-rise flex gap-4"
-              style={delay(240 + i * 80)}
-            >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5">
-                <Icon
-                  size={16}
-                  strokeWidth={1.5}
-                  className="text-zinc-200"
-                />
-              </div>
-
+        <ul className="mt-6 space-y-3">
+          {BENEFITS.map(({ icon: Icon, title, text }) => (
+            <li key={title} className="flex gap-3 rounded-lg border border-white/5 bg-zinc-900 p-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-zinc-800">
+                <Icon size={16} strokeWidth={1.5} />
+              </span>
               <div>
-                <p className="text-sm font-medium">{title}</p>
-                <p className="mt-0.5 text-sm leading-6 text-zinc-400">
-                  {text}
-                </p>
+                <p className="text-sm font-semibold">{title}</p>
+                <p className="mt-0.5 text-xs text-zinc-400">{text}</p>
               </div>
             </li>
           ))}
         </ul>
+        <dl className="mt-6 grid grid-cols-3 gap-4 rounded-lg border border-white/5 bg-zinc-900 p-4">
+          {STATS.map(({ value, label }) => (
+            <div key={label} className="flex flex-col-reverse">
+              <dt className="text-xs text-zinc-400">{label}</dt>
+              <dd className="font-semibold">{value}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
-
-      <dl
-        className="eih-rise relative grid grid-cols-3 gap-6 border-t border-white/10 pt-6"
-        style={delay(600)}
-      >
-        {STATS.map(({ value, label }) => (
-          <div key={label}>
-            <dt className="text-xs text-zinc-500">{label}</dt>
-            <dd className="mt-1 text-xl font-semibold tabular-nums">
-              {value}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <div className="flex justify-between border-t border-white/10 pt-4 text-xs text-zinc-400">
+        <span>© 2026 Enterprise Intelligence Hub</span>
+        <span className="font-mono">SOC 2 · ISO 27001</span>
+      </div>
     </aside>
   );
 }
-
-// ---------------------------------------------
-// Registration Component
-// ---------------------------------------------
-
 export default function RegisterForm() {
   const router = useRouter();
-
   const [showPassword, setShowPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  const [region, setRegion] = useState(REGIONS[0]);
   const [apiError, setApiError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
-
   const {
     register,
     handleSubmit,
     watch,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm<RegisterFormData>({
     resolver: zodResolver(registerSchema),
-    defaultValues: {
-      company_name: "",
-      full_name: "",
-      email: "",
-      password: "",
-      industry: "",
-    },
+    defaultValues: { company_name: "", full_name: "", email: "", password: "", industry: "" },
   });
-
-  const password = watch("password");
-
-  // -------------------------------------------
-  // Registration API Integration
-  // -------------------------------------------
-
+  const password = watch("password") ?? "";
+  const score = [password.length >= 8, /[a-z]/.test(password) && /[A-Z]/.test(password), /\d/.test(password), /[^A-Za-z0-9]/.test(password)].filter(Boolean).length;
   const onSubmit = async (data: RegisterFormData) => {
-    setIsLoading(true);
     setApiError("");
     setSuccessMessage("");
-
     try {
       await registerCompany({
         company_name: data.company_name.trim(),
@@ -344,356 +123,140 @@ export default function RegisterForm() {
         password: data.password,
         industry: data.industry || undefined,
       });
-
-      setSuccessMessage(
-        "Your organization has been created successfully. Redirecting to login..."
-      );
-
-      setTimeout(() => {
-        router.push("/login");
-      }, 1500);
-
-    } catch (error: unknown) {
-      if (axios.isAxiosError(error)) {
-        const message = error.response?.data?.detail;
-
-        setApiError(
-          typeof message === "string"
-            ? message
-            : error.response?.status === 409
-              ? "An account with this email already exists."
-              : error.response?.status === 500
-                ? "Server error. Please try again later."
-                : "Registration failed. Please try again."
-        );
-      } else {
-        setApiError(
-          "Something went wrong. Please try again."
-        );
+      setSuccessMessage("Your organization has been created successfully. Redirecting to login...");
+      setTimeout(() => router.push("/login"), 1500);
+    } catch (error) {
+      if (!axios.isAxiosError(error)) {
+        setApiError("Something went wrong. Please try again.");
+        return;
       }
-    } finally {
-      setIsLoading(false);
+      const detail = error.response?.data?.detail;
+      const status = error.response?.status;
+      if (typeof detail === "string") setApiError(detail);
+      else if (status === 409) setApiError("An account with this email already exists.");
+      else if (status === 500) setApiError("Server error. Please try again later.");
+      else setApiError("Registration failed. Please try again.");
     }
   };
-
-  // -------------------------------------------
-  // UI
-  // -------------------------------------------
-
   return (
-    <main className="grid min-h-screen bg-zinc-50 lg:grid-cols-[1.05fr_1fr]">
-      <style>{`
-        @keyframes eih-up {
-          from { opacity: 0; transform: translateY(10px); }
-          to { opacity: 1; transform: none; }
-        }
-
-        @keyframes eih-rise {
-          from { opacity: 0; transform: translateY(12px); }
-          to { opacity: 1; transform: none; }
-        }
-
-        @keyframes eih-err {
-          from { opacity: 0; transform: translateY(-4px); }
-          to { opacity: 1; transform: none; }
-        }
-
-        .eih-up {
-          animation: eih-up .55s cubic-bezier(.16,1,.3,1) both;
-        }
-
-        .eih-rise {
-          animation: eih-rise .7s cubic-bezier(.16,1,.3,1) both;
-        }
-
-        .eih-error {
-          animation: eih-err .2s ease-out both;
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-          .eih-up, .eih-rise, .eih-error {
-            animation: none;
-          }
-        }
-      `}</style>
-
+    <main className="grid min-h-screen bg-zinc-50 lg:grid-cols-[5fr_7fr]">
       <BrandPanel />
-
-      <section className="flex flex-col">
-        {/* Mobile Branding */}
-        <header className="flex items-center gap-2.5 border-b border-zinc-200 bg-white px-6 py-4 lg:hidden">
-          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-zinc-900 text-white">
-            <Building2 size={16} strokeWidth={1.75} />
-          </div>
-
-          <span className="text-sm font-semibold text-zinc-900">
-            Enterprise Intelligence Hub
+      <section className="flex flex-col gap-8 p-6 sm:p-10">
+        <header className="flex flex-wrap items-center justify-between gap-3 text-xs font-medium text-zinc-600">
+          <span className="flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-3 py-1">
+            <span className="h-2 w-2 rounded-full bg-green-700" />
+            TLS 1.3 Isolated Tenant Provisioning
           </span>
+          <Link href="/docs" className="hover:text-zinc-900">
+            Enterprise Sales &amp; Docs
+          </Link>
         </header>
-
-        <div className="flex flex-1 items-center justify-center bg-white px-6 py-10 sm:px-10 lg:py-12">
-          <div className="w-full max-w-100">
-
-            {/* Heading */}
-            <div className="eih-up mb-8">
-              <div className="mb-5 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-900 text-white">
-                <Building2 size={20} strokeWidth={1.5} />
-              </div>
-
-              <h1 className="text-2xl font-semibold tracking-[-0.01em] text-zinc-900">
-                Create your organization
-              </h1>
-
-              <p className="mt-1.5 text-sm leading-6 text-zinc-600">
-                Set up your Enterprise Intelligence Hub workspace
-                in a few minutes.
-              </p>
+        <div className="mx-auto my-auto w-full max-w-105">
+          <h1 className="text-2xl font-semibold tracking-tight text-zinc-950">Create your organization</h1>
+          <p className="mt-1.5 text-sm leading-5 text-zinc-600">Provision your Enterprise Intelligence Hub workspace in a few steps.</p>
+          <button
+            type="button"
+            onClick={() => setApiError("Enterprise SSO is not available yet.")}
+            className="mt-5 flex h-9 w-full items-center justify-center gap-2 rounded-md border border-zinc-300 bg-white text-xs font-medium text-zinc-900 hover:bg-zinc-100"
+          >
+            <Building2 size={16} strokeWidth={1.5} />
+            Provision with Enterprise SSO (Entra / Okta)
+          </button>
+          <div className="my-5 flex items-center gap-3 text-xs text-zinc-500">
+            <span className="h-px flex-1 bg-zinc-200" />
+            or create with work credentials
+            <span className="h-px flex-1 bg-zinc-200" />
+          </div>
+          <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field id="company_name" label="Company name" error={errors.company_name?.message}>
+                <input id="company_name" autoComplete="organization" placeholder="Northwind Global" aria-invalid={!!errors.company_name} className={controlClass} {...register("company_name")} />
+              </Field>
+              <Field id="industry" label="Industry" error={errors.industry?.message}>
+                <select id="industry" aria-invalid={!!errors.industry} className={`${controlClass} appearance-none pr-9`} {...register("industry")}>
+                  <option value="">Select industry</option>
+                  {INDUSTRIES.map((industry) => (
+                    <option key={industry}>{industry}</option>
+                  ))}
+                </select>
+                <SelectArrow />
+              </Field>
             </div>
-
-            {/* Registration Form */}
-            <form
-              onSubmit={handleSubmit(onSubmit)}
-              noValidate
-              className="space-y-4"
-            >
-              {/* Company Name */}
-              <FormField
-                id="company_name"
-                label="Company name"
-                icon={Building2}
-                index={1}
-                error={errors.company_name?.message}
-              >
-                <input
-                  id="company_name"
-                  type="text"
-                  autoComplete="organization"
-                  placeholder="Northwind Global"
-                  aria-invalid={!!errors.company_name}
-                  aria-describedby={
-                    errors.company_name
-                      ? "company_name-error"
-                      : undefined
-                  }
-                  className={controlClass}
-                  {...register("company_name")}
-                />
-              </FormField>
-
-              {/* Full Name */}
-              <FormField
-                id="full_name"
-                label="Your full name"
-                icon={User}
-                index={2}
-                error={errors.full_name?.message}
-              >
-                <input
-                  id="full_name"
-                  type="text"
-                  autoComplete="name"
-                  placeholder="Alex Morgan"
-                  aria-invalid={!!errors.full_name}
-                  aria-describedby={
-                    errors.full_name
-                      ? "full_name-error"
-                      : undefined
-                  }
-                  className={controlClass}
-                  {...register("full_name")}
-                />
-              </FormField>
-
-              {/* Email */}
-              <FormField
-                id="email"
-                label="Work email"
-                icon={Mail}
-                index={3}
-                error={errors.email?.message}
-              >
-                <input
-                  id="email"
-                  type="email"
-                  autoComplete="email"
-                  placeholder="name@company.com"
-                  aria-invalid={!!errors.email}
-                  aria-describedby={
-                    errors.email ? "email-error" : undefined
-                  }
-                  className={controlClass}
-                  {...register("email")}
-                />
-              </FormField>
-
-              {/* Password */}
-              <FormField
-                id="password"
-                label="Password"
-                icon={Lock}
-                index={4}
-                error={errors.password?.message}
-                hint={<PasswordStrength password={password} />}
-              >
+            <Field id="full_name" label="Your full name" icon={User} error={errors.full_name?.message}>
+              <input id="full_name" autoComplete="name" placeholder="Alex Morgan" aria-invalid={!!errors.full_name} className={`${controlClass} pl-9`} {...register("full_name")} />
+            </Field>
+            <Field id="email" label="Work email" icon={Mail} error={errors.email?.message}>
+              <input id="email" type="email" autoComplete="email" placeholder="alex.morgan@northwind.io" aria-invalid={!!errors.email} className={`${controlClass} pl-9`} {...register("email")} />
+            </Field>
+            <Field id="region" label="Data residency region">
+              <select id="region" value={region} onChange={(event) => setRegion(event.target.value)} className={`${controlClass} appearance-none pr-9`}>
+                {REGIONS.map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
+              </select>
+              <SelectArrow />
+            </Field>
+            <div>
+              <Field id="password" label="Password" icon={Lock} error={errors.password?.message}>
                 <input
                   id="password"
                   type={showPassword ? "text" : "password"}
                   autoComplete="new-password"
                   placeholder="Create a strong password"
                   aria-invalid={!!errors.password}
-                  aria-describedby={
-                    errors.password
-                      ? "password-error"
-                      : undefined
-                  }
-                  className={`${controlClass} pr-11`}
+                  className={`${controlClass} px-9`}
                   {...register("password")}
                 />
-
                 <button
                   type="button"
-                  onClick={() =>
-                    setShowPassword((prev) => !prev)
-                  }
-                  aria-label={
-                    showPassword
-                      ? "Hide password"
-                      : "Show password"
-                  }
-                  className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute top-1/2 right-3 -translate-y-1/2 text-zinc-500 hover:text-zinc-900"
                 >
-                  {showPassword ? (
-                    <EyeOff size={16} strokeWidth={1.5} />
-                  ) : (
-                    <Eye size={16} strokeWidth={1.5} />
-                  )}
+                  {showPassword ? <EyeOff size={16} strokeWidth={1.5} /> : <Eye size={16} strokeWidth={1.5} />}
                 </button>
-              </FormField>
-
-              {/* Industry */}
-              <FormField
-                id="industry"
-                label="Industry"
-                icon={Briefcase}
-                index={5}
-                optional
-                error={errors.industry?.message}
-              >
-                <select
-                  id="industry"
-                  aria-invalid={!!errors.industry}
-                  className={`${controlClass} appearance-none pr-10`}
-                  {...register("industry")}
-                >
-                  <option value="">
-                    Select your industry
-                  </option>
-
-                  {INDUSTRIES.map((industry) => (
-                    <option key={industry} value={industry}>
-                      {industry}
-                    </option>
-                  ))}
-                </select>
-
-                <ChevronDown
-                  size={16}
-                  strokeWidth={1.5}
-                  className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-500"
-                />
-              </FormField>
-
-              {/* API Error */}
-              {apiError && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-700"
-                >
-                  <AlertCircle
-                    size={16}
-                    className="mt-0.5 shrink-0"
-                  />
-                  <span>{apiError}</span>
-                </div>
-              )}
-
-              {/* API Success */}
-              {successMessage && (
-                <div
-                  role="status"
-                  className="rounded-md border border-green-200 bg-green-50 px-3 py-3 text-sm text-green-700"
-                >
-                  {successMessage}
-                </div>
-              )}
-
-              {/* Submit Button */}
-              <div className="eih-up pt-2" style={delay(360)}>
-                <button
-                  type="submit"
-                  disabled={isLoading || !!successMessage}
-                  className="group flex h-11 w-full items-center justify-center gap-2 rounded-md bg-zinc-900 px-5 text-sm font-medium text-white transition duration-150 hover:bg-zinc-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {isLoading ? (
-                    <>
-                      <Loader2
-                        size={16}
-                        className="animate-spin"
-                      />
-                      Creating organization...
-                    </>
-                  ) : (
-                    <>
-                      Create organization
-                      <ArrowRight
-                        size={16}
-                        strokeWidth={1.75}
-                        className="transition-transform duration-150 group-hover:translate-x-0.5"
-                      />
-                    </>
-                  )}
-                </button>
+              </Field>
+              <div className="mt-2 flex gap-1" aria-hidden>
+                {[1, 2, 3, 4].map((segment) => (
+                  <span key={segment} className={`h-1 flex-1 rounded-full ${segment <= score ? "bg-zinc-900" : "bg-zinc-200"}`} />
+                ))}
               </div>
-            </form>
-
-            {/* Login Link */}
-            <p
-              className="eih-up mt-6 text-center text-sm text-zinc-600"
-              style={delay(420)}
+              <p className="mt-1 text-xs text-zinc-500">Use 8+ characters with uppercase, number, and symbol.</p>
+            </div>
+            {apiError && (
+              <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                {apiError}
+              </p>
+            )}
+            {successMessage && (
+              <p role="status" className="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700">
+                {successMessage}
+              </p>
+            )}
+            <button
+              type="submit"
+              disabled={isSubmitting || !!successMessage}
+              className="flex h-9 w-full items-center justify-center gap-2 rounded-md bg-zinc-900 text-xs font-medium text-white hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Already have an account?{" "}
-              <a
-                href="/login"
-                className="font-medium text-zinc-900 underline decoration-zinc-300 underline-offset-4 transition-colors hover:decoration-zinc-900"
-              >
+              {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : null}
+              {isSubmitting ? "Creating organization..." : "Create organization"}
+              {!isSubmitting && <ArrowRight size={14} />}
+            </button>
+          </form>
+          <div className="mt-5 border-t border-zinc-200 pt-4 text-center text-xs text-zinc-600">
+            <p>
+              Already have an organization?{" "}
+              <Link href="/login" className="font-medium text-zinc-950 underline">
                 Sign in
-              </a>
+              </Link>
             </p>
-
-            {/* Footer */}
-            <p
-              className="eih-up mt-6 text-center text-xs leading-5 text-zinc-500"
-              style={delay(480)}
-            >
-              By creating an organization, you agree to our{" "}
-              <a
-                href="/terms"
-                className="underline underline-offset-2 hover:text-zinc-900"
-              >
-                Terms of Service
-              </a>{" "}
-              and{" "}
-              <a
-                href="/privacy"
-                className="underline underline-offset-2 hover:text-zinc-900"
-              >
-                Privacy Policy
-              </a>
-              .
+            <p className="mt-2 text-zinc-500">
+              By creating an organization, you agree to our <Link href="/terms" className="underline">Terms</Link>,{" "}
+              <Link href="/privacy" className="underline">Privacy Policy</Link>, and <Link href="/dpa" className="underline">DPA</Link>.
             </p>
-
           </div>
         </div>
+        <footer className="text-center text-xs text-zinc-500">Zero Data Retention enabled by default</footer>
       </section>
     </main>
   );

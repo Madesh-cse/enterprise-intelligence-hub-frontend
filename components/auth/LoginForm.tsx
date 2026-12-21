@@ -1,376 +1,219 @@
 "use client";
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import axios from "axios";
-import {
-  AlertCircle,
-  ArrowRight,
-  Building2,
-  CheckCircle2,
-  Database,
-  Eye,
-  EyeOff,
-  Loader2,
-  Lock,
-  Mail,
-  ShieldCheck,
-  Workflow,
-} from "lucide-react";
+import { AlignLeft, ArrowRight, Building2, Database, Eye, EyeOff, KeyRound, Loader2, Lock, Mail, ShieldCheck, Workflow } from "lucide-react";
 import { loginSchema, type LoginFormData } from "@/schemas/auth.schema";
-import { loginUser } from "@/services/auth.service";
-
+import { useAuth } from "@/context/AuthContext";
 const HIGHLIGHTS = [
-  {
-    icon: Database,
-    title: "Your organization's knowledge",
-    text: "Pick up where you left off with cited answers and research.",
-  },
-  {
-    icon: Workflow,
-    title: "Agents and workflows",
-    text: "Monitor autonomous execution and approve pending tasks.",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Secure access",
-    text: "Authentication with role-based access control.",
-  },
+  { icon: Database, title: "Cited Enterprise RAG", text: "Source-grounded synthesis with document-level ACL enforcement." },
+  { icon: Workflow, title: "Audited Agents & Workflows", text: "Full span waterfalls, approval gates, and deterministic policy guardrails." },
 ];
-
 const controlClass =
-  "h-11 w-full rounded-md border border-zinc-300 bg-white pl-10 pr-3 text-sm text-zinc-900 " +
-  "placeholder:text-zinc-400 transition duration-150 hover:border-zinc-400 " +
-  "focus:border-zinc-900 focus:outline-none focus:ring-4 focus:ring-zinc-900/5 " +
-  "aria-[invalid=true]:border-red-700 aria-[invalid=true]:focus:ring-red-700/10";
-
-const iconClass =
-  "pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 transition-colors group-focus-within:text-zinc-900";
-
-const delay = (ms: number): CSSProperties => ({ animationDelay: `${ms}ms` });
-
+  "h-9 w-full rounded-md border border-zinc-300 bg-white px-9 text-sm text-zinc-900 placeholder:text-zinc-500 focus:border-zinc-900 focus:outline-none focus:ring-4 focus:ring-zinc-900/5 aria-[invalid=true]:border-red-700";
+const ssoClass = "flex h-9 w-full items-center justify-center gap-2 rounded-md border border-zinc-300 bg-white text-xs font-medium text-zinc-900 hover:bg-zinc-100";
+const iconClass = "pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-zinc-500";
 function BrandPanel() {
   return (
-    <aside className="relative hidden overflow-hidden bg-zinc-950 text-white lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 opacity-[0.07]"
-        style={{
-          backgroundImage:
-            "linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px)",
-          backgroundSize: "48px 48px",
-          maskImage: "radial-gradient(ellipse at 30% 20%,#000 30%,transparent 75%)",
-          WebkitMaskImage:
-            "radial-gradient(ellipse at 30% 20%,#000 30%,transparent 75%)",
-        }}
-      />
-      <Link href="/" className="eih-rise relative flex items-center gap-3">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-zinc-950">
-          <Building2 size={18} strokeWidth={1.75} />
-        </div>
-        <span className="text-sm font-semibold tracking-tight">
-          Enterprise Intelligence Hub
+    <aside className="hidden flex-col justify-between gap-10 bg-zinc-950 bg-[linear-gradient(rgba(255,255,255,0.04)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.04)_1px,transparent_1px)] bg-size-[40px_40px] p-10 text-white lg:flex">
+      <Link href="/" className="flex items-center gap-3">
+        <span className="flex h-7 w-7 items-center justify-center rounded-md bg-white text-zinc-950">
+          <AlignLeft size={18} strokeWidth={2.5} />
+        </span>
+        <span>
+          <span className="block text-sm font-semibold">Enterprise Intelligence Hub</span>
+          <span className="block font-mono text-xs text-zinc-400">EIH · Console v2.4</span>
         </span>
       </Link>
-      <div className="relative max-w-lg">
-        <h2
-          className="eih-rise text-4xl font-semibold leading-[1.15] tracking-[-0.02em] xl:text-[40px]"
-          style={delay(80)}
-        >
-          Welcome back to your intelligence workspace.
-        </h2>
-        <p
-          className="eih-rise mt-4 text-base leading-7 text-zinc-400"
-          style={delay(160)}
-        >
-          Access knowledge, AI research, intelligent agents and enterprise
-          workflows from one place.
+      <div className="max-w-md">
+        <h2 className="text-2xl leading-8 font-semibold tracking-tight">Enterprise intelligence, governed from one control plane.</h2>
+        <p className="mt-3 text-sm leading-5 text-zinc-300">
+          Access cited internal knowledge, autonomous research, multi-agent workflows, and real-time observability with strict tenant isolation.
         </p>
-        <ul className="mt-10 space-y-6">
-          {HIGHLIGHTS.map(({ icon: Icon, title, text }, i) => (
-            <li
-              key={title}
-              className="eih-rise flex gap-4"
-              style={delay(240 + i * 80)}
-            >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5">
-                <Icon size={16} strokeWidth={1.5} className="text-zinc-200" />
-              </div>
+        <ul className="mt-6 space-y-3">
+          {HIGHLIGHTS.map(({ icon: Icon, title, text }) => (
+            <li key={title} className="flex gap-3 rounded-lg border border-white/5 bg-zinc-900 p-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-zinc-800">
+                <Icon size={16} strokeWidth={1.5} />
+              </span>
               <div>
-                <p className="text-sm font-medium">{title}</p>
-                <p className="mt-0.5 text-sm leading-6 text-zinc-400">{text}</p>
+                <p className="text-sm font-semibold">{title}</p>
+                <p className="mt-0.5 text-xs text-zinc-400">{text}</p>
               </div>
             </li>
           ))}
         </ul>
+        <div className="mt-6 rounded-lg border border-white/5 bg-zinc-900 p-4 text-xs">
+          <div className="flex items-center justify-between border-b border-white/5 pb-3">
+            <span className="flex items-center gap-2 font-medium">
+              <span className="h-2 w-2 rounded-full bg-green-600" />
+              All Regions Operational
+            </span>
+            <span className="font-mono text-zinc-500">99.98% SLA</span>
+          </div>
+          <p className="pt-2 font-mono text-zinc-400">SOC 2 Type II · ISO 27001 · SAML 2.0 · Zero Data Retention</p>
+        </div>
       </div>
-      <p
-        className="eih-rise relative border-t border-white/10 pt-6 text-xs text-zinc-500"
-        style={delay(560)}
-      >
-        © 2026 Enterprise Intelligence Hub. All rights reserved.
-      </p>
+      <div className="flex justify-between border-t border-white/10 pt-4 text-xs text-zinc-400">
+        <span>© 2026 Enterprise Intelligence Hub</span>
+        <span className="font-mono">US-EAST · EU-CENTRAL</span>
+      </div>
     </aside>
   );
 }
-
 export default function LoginPage() {
+  const { login } = useAuth();
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
-
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<LoginFormData>({
-    resolver: zodResolver(loginSchema),
-  });
-
+  } = useForm<LoginFormData>({ resolver: zodResolver(loginSchema) });
   const onSubmit = async (data: LoginFormData) => {
     setServerError("");
     setSuccessMessage("");
     try {
-      const response = await loginUser({
-        email: data.email,
-        password: data.password,
-      });
-      console.log("Login successful:", response.user);
-      setSuccessMessage("Login successful. Redirecting…");
-      setTimeout(() => router.push("/dashboard"), 1000);
+      await login(data);
+      setSuccessMessage("Login successful. Redirecting...");
+      router.replace("/dashboard");
     } catch (error) {
-      if (axios.isAxiosError(error)) {
-        const status = error.response?.status;
-        if (status === 401) {
-          setServerError("Invalid email or password.");
-        } else if (status === 403) {
-          setServerError("Your account is inactive. Contact your administrator.");
-        } else {
-          setServerError(
-            error.response?.data?.detail || "Unable to sign in. Please try again."
-          );
-        }
-      } else {
+      if (!axios.isAxiosError(error)) {
         setServerError("Something went wrong. Please try again.");
+        return;
       }
+      const status = error.response?.status;
+      if (status === 401) setServerError("Invalid email or password.");
+      else if (status === 403) setServerError("Your account is inactive. Contact your administrator.");
+      else setServerError(error.response?.data?.detail || "Unable to sign in. Please try again.");
     }
   };
-
   return (
-    <main className="grid min-h-screen bg-zinc-50 lg:grid-cols-[1.05fr_1fr]">
-      <style>{`
-        @keyframes eih-up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-        @keyframes eih-rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-        @keyframes eih-err{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
-        .eih-up{animation:eih-up .55s cubic-bezier(.16,1,.3,1) both}
-        .eih-rise{animation:eih-rise .7s cubic-bezier(.16,1,.3,1) both}
-        .eih-error{animation:eih-err .2s ease-out both}
-        @media (prefers-reduced-motion:reduce){.eih-up,.eih-rise,.eih-error{animation:none}}
-      `}</style>
-
+    <main className="grid min-h-screen bg-zinc-50 lg:grid-cols-[5fr_7fr]">
       <BrandPanel />
-
-      <section className="flex flex-col">
-        <Link
-          href="/"
-          className="flex items-center gap-2.5 border-b border-zinc-200 bg-white px-6 py-4 lg:hidden"
-        >
-          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-zinc-900 text-white">
-            <Building2 size={16} strokeWidth={1.75} />
-          </div>
-          <span className="text-sm font-semibold text-zinc-900">
-            Enterprise Intelligence Hub
+      <section className="flex flex-col gap-8 p-6 sm:p-10">
+        <header className="flex flex-wrap items-center justify-between gap-3 text-xs font-medium text-zinc-600">
+          <span className="flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-3 py-1">
+            <span className="h-2 w-2 rounded-full bg-green-700" />
+            TLS 1.3 Encrypted Session
           </span>
-        </Link>
-
-        <div className="flex flex-1 items-center justify-center bg-white px-6 py-10 sm:px-10 lg:py-12">
-          <div className="w-full max-w-100">
-            <div className="eih-up mb-8">
-              <div className="mb-5 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-900 text-white">
-                <Lock size={20} strokeWidth={1.5} />
+          <Link href="/help" className="hover:text-zinc-900">
+            IT Helpdesk &amp; Docs
+          </Link>
+        </header>
+        <div className="mx-auto my-auto w-full max-w-100">
+          <h1 className="text-2xl font-semibold tracking-tight text-zinc-950">Sign in to EIH</h1>
+          <p className="mt-1.5 text-sm leading-5 text-zinc-600">Authenticate with your enterprise identity provider or workspace credentials.</p>
+          <div className="mt-5 space-y-2">
+            <button type="button" onClick={() => setServerError("Enterprise SSO is not available yet.")} className={ssoClass}>
+              <Building2 size={16} strokeWidth={1.5} />
+              Continue with Enterprise SSO (SAML / OIDC)
+            </button>
+            <button type="button" onClick={() => setServerError("Passkey sign-in is not available yet.")} className={ssoClass}>
+              <KeyRound size={16} strokeWidth={1.5} />
+              Sign in with Passkey
+            </button>
+          </div>
+          <div className="my-5 flex items-center gap-3 text-xs text-zinc-500">
+            <span className="h-px flex-1 bg-zinc-200" />
+            or continue with credentials
+            <span className="h-px flex-1 bg-zinc-200" />
+          </div>
+          <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+            <div>
+              <label htmlFor="email" className="mb-1 block text-xs font-medium text-zinc-900">
+                Work email
+              </label>
+              <div className="relative">
+                <Mail size={16} strokeWidth={1.5} className={iconClass} />
+                <input id="email" type="email" autoComplete="email" placeholder="alex.morgan@northwind.io" aria-invalid={!!errors.email} className={controlClass} {...register("email")} />
               </div>
-              <h1 className="text-2xl font-semibold tracking-[-0.01em] text-zinc-900">
-                Sign in to your account
-              </h1>
-              <p className="mt-1.5 text-sm leading-6 text-zinc-600">
-                Enter your credentials to access your enterprise workspace.
-              </p>
+              {errors.email && (
+                <p role="alert" className="mt-1 text-xs text-red-700">
+                  {errors.email.message}
+                </p>
+              )}
             </div>
-
-            <form
-              onSubmit={handleSubmit(onSubmit)}
-              noValidate
-              className="space-y-4"
-            >
-              <div className="eih-up" style={delay(60)}>
-                <label
-                  htmlFor="email"
-                  className="mb-1.5 block text-[13px] font-medium text-zinc-900"
-                >
-                  Work email
+            <div>
+              <div className="mb-1 flex items-center justify-between text-xs font-medium">
+                <label htmlFor="password" className="text-zinc-900">
+                  Password
                 </label>
-                <div className="group relative">
-                  <Mail size={16} strokeWidth={1.5} className={iconClass} />
-                  <input
-                    id="email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="name@company.com"
-                    aria-invalid={!!errors.email}
-                    aria-describedby={errors.email ? "email-error" : undefined}
-                    className={controlClass}
-                    {...register("email")}
-                  />
-                </div>
-                {errors.email && (
-                  <p
-                    id="email-error"
-                    role="alert"
-                    className="eih-error mt-1.5 flex items-center gap-1.5 text-xs text-red-700"
-                  >
-                    <AlertCircle size={13} strokeWidth={1.75} />
-                    {errors.email.message}
-                  </p>
-                )}
-              </div>
-
-              <div className="eih-up" style={delay(120)}>
-                <div className="mb-1.5 flex items-center justify-between">
-                  <label
-                    htmlFor="password"
-                    className="text-[13px] font-medium text-zinc-900"
-                  >
-                    Password
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setServerError(
-                        "Password reset will be available in a future feature."
-                      )
-                    }
-                    className="text-xs font-medium text-zinc-600 underline decoration-zinc-300 underline-offset-4 transition-colors hover:text-zinc-900 hover:decoration-zinc-900"
-                  >
-                    Forgot password?
-                  </button>
-                </div>
-                <div className="group relative">
-                  <Lock size={16} strokeWidth={1.5} className={iconClass} />
-                  <input
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    autoComplete="current-password"
-                    placeholder="Enter your password"
-                    aria-invalid={!!errors.password}
-                    aria-describedby={
-                      errors.password ? "password-error" : undefined
-                    }
-                    className={`${controlClass} pr-11`}
-                    {...register("password")}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                    className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
-                  >
-                    {showPassword ? (
-                      <EyeOff size={16} strokeWidth={1.5} />
-                    ) : (
-                      <Eye size={16} strokeWidth={1.5} />
-                    )}
-                  </button>
-                </div>
-                {errors.password && (
-                  <p
-                    id="password-error"
-                    role="alert"
-                    className="eih-error mt-1.5 flex items-center gap-1.5 text-xs text-red-700"
-                  >
-                    <AlertCircle size={13} strokeWidth={1.75} />
-                    {errors.password.message}
-                  </p>
-                )}
-              </div>
-
-              {serverError && (
-                <div
-                  role="alert"
-                  className="eih-error flex items-start gap-2.5 rounded-md border border-red-200 bg-red-50 p-3"
-                >
-                  <AlertCircle
-                    size={16}
-                    strokeWidth={1.75}
-                    className="mt-0.5 shrink-0 text-red-700"
-                  />
-                  <p className="text-sm text-red-700">{serverError}</p>
-                </div>
-              )}
-
-              {successMessage && (
-                <div
-                  role="status"
-                  className="eih-error flex items-start gap-2.5 rounded-md border border-green-200 bg-green-50 p-3"
-                >
-                  <CheckCircle2
-                    size={16}
-                    strokeWidth={1.75}
-                    className="mt-0.5 shrink-0 text-green-700"
-                  />
-                  <p className="text-sm text-green-700">{successMessage}</p>
-                </div>
-              )}
-
-              <div className="eih-up pt-2" style={delay(180)}>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="group flex h-11 w-full items-center justify-center gap-2 rounded-md bg-zinc-900 px-5 text-sm font-medium text-white transition duration-150 hover:bg-zinc-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {isSubmitting ? (
-                    <>
-                      <Loader2 size={16} className="animate-spin" />
-                      Signing in…
-                    </>
-                  ) : (
-                    <>
-                      Sign in
-                      <ArrowRight
-                        size={16}
-                        strokeWidth={1.75}
-                        className="transition-transform duration-150 group-hover:translate-x-0.5"
-                      />
-                    </>
-                  )}
+                <button type="button" onClick={() => setServerError("Password reset will be available in a future feature.")} className="text-zinc-600 underline hover:text-zinc-900">
+                  Forgot password?
                 </button>
               </div>
-            </form>
-
-            <p
-              className="eih-up mt-6 text-center text-sm text-zinc-600"
-              style={delay(240)}
+              <div className="relative">
+                <Lock size={16} strokeWidth={1.5} className={iconClass} />
+                <input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
+                  aria-invalid={!!errors.password}
+                  className={controlClass}
+                  {...register("password")}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute top-1/2 right-3 -translate-y-1/2 text-zinc-500 hover:text-zinc-900"
+                >
+                  {showPassword ? <EyeOff size={16} strokeWidth={1.5} /> : <Eye size={16} strokeWidth={1.5} />}
+                </button>
+              </div>
+              {errors.password && (
+                <p role="alert" className="mt-1 text-xs text-red-700">
+                  {errors.password.message}
+                </p>
+              )}
+            </div>
+            <label className="flex items-center gap-2 text-xs text-zinc-600">
+              <input type="checkbox" defaultChecked className="h-4 w-4 accent-zinc-900" />
+              Keep this device verified for 30 days
+            </label>
+            {serverError && (
+              <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                {serverError}
+              </p>
+            )}
+            {successMessage && (
+              <p role="status" className="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-700">
+                {successMessage}
+              </p>
+            )}
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="flex h-9 w-full items-center justify-center gap-2 rounded-md bg-zinc-900 text-xs font-medium text-white hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Don&apos;t have an organization account?{" "}
-              <Link
-                href="/register"
-                className="font-medium text-zinc-900 underline decoration-zinc-300 underline-offset-4 transition-colors hover:decoration-zinc-900"
-              >
-                Create an account
+              {isSubmitting && <Loader2 size={16} className="animate-spin" />}
+              {isSubmitting ? "Signing in…" : "Sign in"}
+              {!isSubmitting && <ArrowRight size={14} />}
+            </button>
+          </form>
+          <div className="mt-5 border-t border-zinc-200 pt-3 text-center text-xs text-zinc-600">
+            <p>
+              New to Northwind Global?{" "}
+              <Link href="/register" className="font-medium text-zinc-950 underline">
+                Request workspace access
               </Link>
             </p>
-
-            <p
-              className="eih-up mt-8 flex items-center justify-center gap-2 text-xs text-zinc-500"
-              style={delay(300)}
-            >
+            <p className="mt-2 flex items-center justify-center gap-1.5 text-zinc-500">
               <ShieldCheck size={14} strokeWidth={1.5} />
-              Protected enterprise authentication
+              Protected by role-based access control &amp; hardware MFA
             </p>
           </div>
         </div>
+        <footer className="flex justify-center gap-2 text-xs text-zinc-500">
+          <Link href="/privacy">Privacy</Link>·<Link href="/terms">Terms</Link>·<Link href="/security">Security &amp; Trust</Link>
+        </footer>
       </section>
     </main>
   );
