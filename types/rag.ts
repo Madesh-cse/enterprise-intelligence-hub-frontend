@@ -8,6 +8,7 @@ export interface RAGSource {
   document_id: string;
   chunk_id: string;
   chunk_index: number;
+  content: string;
   distance: number;
 }
 
