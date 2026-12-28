@@ -1,190 +1,267 @@
 "use client";
-import { useState } from "react";
-import { Play, Loader2, Copy, Check } from "lucide-react";
-import { askKnowledgeBase } from "@/services/rag.service";
-import type { AskResponse } from "@/types/rag";
+import { useEffect, useRef, useState } from "react";
+import { ArrowUp, Bot, Check, Copy, Database, Loader2, Plus, Sparkles, User } from "lucide-react";
+import { createConversation, getConversation, askConversation } from "@/services/conversation.service";
+import type { ConversationMessage } from "@/types/conversation";
+import type { RAGSource } from "@/types/rag";
 import Toast, { type ToastType } from "@/components/ui/Toast";
+import AssistantMessageContent from "@/components/rag/AssistantMessageContent";
+
 interface ResearchMainPanelProps {
   knowledgeBaseId: string;
   knowledgeBaseName: string;
   topK: number;
+  conversationId: string | null;
+  onConversationCreated: (id: string) => void | Promise<void>;
 }
-const buttonClass =
-  "flex items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-800 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40";
-const cardClass = "rounded-lg border border-zinc-200 bg-white p-4";
-const comingSoon = ["Export PDF", "Export DOCX", "Share", "Save research"];
-export default function ResearchMainPanel({ knowledgeBaseId, knowledgeBaseName, topK }: ResearchMainPanelProps) {
+
+const suggestions = ["Summarize my uploaded documents", "Identify key findings", "Explain the important challenges"];
+export default function ResearchMainPanel({ knowledgeBaseId, knowledgeBaseName, topK, conversationId, onConversationCreated }: ResearchMainPanelProps) {
+  const [messages, setMessages] = useState<ConversationMessage[]>([]);
   const [objective, setObjective] = useState("");
-  const [result, setResult] = useState<AskResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [toast, setToast] = useState<{ message: string; type: ToastType; isVisible: boolean }>({
-    message: "",
-    type: "info",
-    isVisible: false,
-  });
-  const showToast = (message: string, type: ToastType) => {
-    setToast({ message, type, isVisible: true });
+  const [isLoadingConversation, setIsLoadingConversation] = useState(false);
+  const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const requestIdRef = useRef(0);
+  const [toast, setToast] = useState<{ message: string; type: ToastType; isVisible: boolean }>({ message: "", type: "info", isVisible: false });
+  const showToast = (message: string, type: ToastType) => setToast({ message, type, isVisible: true });
+  useEffect(() => {
+    const requestId = ++requestIdRef.current;
+    const loadConversation = async () => {
+      if (!conversationId) {
+        setMessages([]);
+        setObjective("");
+        setIsLoadingConversation(false);
+        return;
+      }
+      setIsLoadingConversation(true);
+      setMessages([]);
+      setObjective("");
+      try {
+        const response = await getConversation(conversationId);
+        if (requestId !== requestIdRef.current) return;
+        setMessages(response.messages ?? []);
+      } catch {
+        if (requestId === requestIdRef.current) showToast("Unable to load this conversation.", "error");
+      } finally {
+        if (requestId === requestIdRef.current) setIsLoadingConversation(false);
+      }
+    };
+    loadConversation();
+    return () => {
+      requestIdRef.current++;
+    };
+  }, [conversationId]);
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [messages, isLoading]);
+  const handleObjectiveChange = (event: React.ChangeEvent<HTMLTextAreaElement>) => {
+    setObjective(event.target.value);
+    const textarea = event.target;
+    textarea.style.height = "auto";
+    textarea.style.height = `${Math.min(textarea.scrollHeight, 160)}px`;
   };
   const handleResearch = async () => {
     const question = objective.trim();
     if (question.length < 3) {
-      showToast("Enter a research objective of at least 3 characters.", "error");
+      showToast("Please enter at least 3 characters.", "error");
       return;
     }
     if (question.length > 2000) {
-      showToast("Your research objective cannot exceed 2000 characters.", "error");
+      showToast("Your question cannot exceed 2000 characters.", "error");
       return;
     }
-    if (isLoading) return;
+    if (isLoading || isLoadingConversation) return;
+    setObjective("");
+    if (textareaRef.current) textareaRef.current.style.height = "auto";
     setIsLoading(true);
-    setResult(null);
+    const temporaryId = `temporary-${Date.now()}`;
+    const userMessage: ConversationMessage = { id: temporaryId, conversation_id: conversationId ?? "", role: "user", content: question, sources: null, created_at: new Date().toISOString() };
+    setMessages((previous) => [...previous, userMessage]);
     try {
-      const response = await askKnowledgeBase(knowledgeBaseId, { question, top_k: topK });
-      setResult(response);
-    } catch (error: unknown) {
-      let message = "Research failed. Please try again.";
-      if (typeof error === "object" && error !== null && "response" in error) {
-        const response = error.response;
-        if (typeof response === "object" && response !== null && "data" in response) {
-          const data = response.data;
-          if (typeof data === "object" && data !== null && "detail" in data && typeof data.detail === "string") {
-            message = data.detail;
-          }
-        }
+      let activeId = conversationId;
+      if (!activeId) {
+        const created = await createConversation({ knowledge_base_id: knowledgeBaseId, title: question.length > 60 ? `${question.slice(0, 57)}...` : question });
+        activeId = created.id;
+        await onConversationCreated(activeId);
       }
-      showToast(message, "error");
+      await askConversation(activeId, { question, top_k: topK });
+      const conversation = await getConversation(activeId);
+      setMessages(conversation.messages ?? []);
+    } catch {
+      setMessages((previous) => previous.filter((message) => message.id !== temporaryId));
+      setObjective(question);
+      showToast("Unable to complete your research. Please try again.", "error");
     } finally {
       setIsLoading(false);
+      textareaRef.current?.focus();
     }
   };
-  const handleCopy = async () => {
-    if (!result) return;
+  const handleCopy = async (message: ConversationMessage) => {
     try {
-      await navigator.clipboard.writeText(result.answer);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      await navigator.clipboard.writeText(message.content);
+      setCopiedMessageId(message.id);
+      window.setTimeout(() => setCopiedMessageId((previous) => (previous === message.id ? null : previous)), 2000);
     } catch {
-      showToast("Unable to copy the research answer.", "error");
+      showToast("Unable to copy this response.", "error");
     }
   };
   const handleNewResearch = () => {
+    setMessages([]);
     setObjective("");
-    setResult(null);
-    setCopied(false);
+    setCopiedMessageId(null);
+    textareaRef.current?.focus();
   };
-  return (
-    <section className="min-w-0 bg-zinc-50">
-      <header className="border-b border-zinc-200 bg-white px-4 py-3">
-        <h1 className="text-base font-semibold text-zinc-900">Research Workspace</h1>
-        <div className="mt-2 flex flex-wrap gap-1">
-          <button type="button" onClick={handleNewResearch} disabled={isLoading} className={buttonClass}>
-            New research
-          </button>
-          {result && (
-            <button type="button" onClick={handleCopy} className={buttonClass}>
-              {copied ? <Check size={13} /> : <Copy size={13} />}
-              {copied ? "Copied" : "Copy answer"}
-            </button>
-          )}
-          {comingSoon.map((label) => (
-            <button key={label} type="button" disabled title="Coming soon" className={buttonClass}>
-              {label}
-            </button>
+  const renderSources = (sources: RAGSource[] | null) => {
+    if (!sources?.length) return null;
+    return (
+      <div className="mt-5 border-t border-zinc-200 pt-4">
+        <div className="mb-3 flex items-center gap-2">
+          <Database size={14} className="text-zinc-500" />
+          <h4 className="text-xs font-semibold text-zinc-800">Source references</h4>
+          <span className="text-xs text-zinc-400">{sources.length} sources</span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {sources.map((source) => (
+            <div key={source.chunk_id} className="rounded-md border border-zinc-200 bg-white px-3 py-2">
+              <p className="max-w-60 truncate text-xs font-medium text-zinc-800">{source.source_label}</p>
+              <p className="mt-1 text-[10px] text-zinc-500">Chunk {source.chunk_index + 1}</p>
+            </div>
           ))}
         </div>
-      </header>
-      <div className="space-y-4 p-4">
-        <div className={cardClass}>
-          <label htmlFor="research-objective" className="mb-2 block text-xs font-medium text-zinc-600">
-            Research objective
-          </label>
-          <textarea
-            id="research-objective"
-            value={objective}
-            onChange={(event) => setObjective(event.target.value)}
-            placeholder="Analyze the key findings and challenges of RAG architectures in enterprise AI systems."
-            rows={3}
-            maxLength={2000}
-            disabled={isLoading}
-            className="w-full resize-y rounded-md border border-zinc-200 bg-zinc-50 p-3 text-sm leading-5 text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-zinc-500"
-          />
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-zinc-500">
-              {knowledgeBaseName} · {topK} chunks · {objective.length}/2000
-            </p>
-            <button
-              type="button"
-              onClick={handleResearch}
-              disabled={isLoading || objective.trim().length < 3}
-              className="flex items-center gap-2 rounded-md bg-zinc-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {isLoading ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
-              {isLoading ? "Researching..." : "Run research"}
-            </button>
+      </div>
+    );
+  };
+  return (
+    <section className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-white">
+      <header className="flex shrink-0 items-center justify-between border-b border-zinc-200 px-5 py-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-white">
+            <Sparkles size={17} />
+          </div>
+          <div className="min-w-0">
+            <h1 className="truncate text-sm font-semibold text-zinc-900">Research Assistant</h1>
+            <p className="truncate text-[11px] text-zinc-500">{knowledgeBaseName}</p>
           </div>
         </div>
-        {(isLoading || result) && (
-          <div className={cardClass}>
-            <h2 className="mb-3 text-sm font-semibold text-zinc-900">Execution timeline</h2>
-            <div className="flex items-center gap-2 text-[13px] text-zinc-800" aria-live="polite">
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-zinc-900 text-white">
-                {isLoading ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
-              </span>
-              Retrieving chunks and generating answer
-              <span className="ml-auto text-xs text-zinc-500">{isLoading ? "Running" : "Completed"}</span>
-            </div>
-          </div>
-        )}
-        <div className={cardClass}>
-          {result ? (
-            <>
-              <nav className="flex flex-wrap items-center gap-3 border-b border-zinc-200 pb-2 text-xs font-medium text-zinc-700">
-                <span className="text-zinc-400">Contents</span>
-                <a href="#research-answer" className="hover:text-zinc-900">Answer</a>
-                <a href="#research-sources" className="hover:text-zinc-900">Source References</a>
-              </nav>
-              <h2 id="research-answer" className="mt-5 text-base font-semibold text-zinc-900">
-                {result.question}
-              </h2>
-              <div className="mt-2 whitespace-pre-wrap text-sm leading-5 text-zinc-700">{result.answer}</div>
-              <div className="mb-2 mt-6 flex items-center justify-between">
-                <h2 id="research-sources" className="text-base font-semibold text-zinc-900">
-                  Source References
-                </h2>
-                <span className="text-xs text-zinc-500">{result.total_chunks} chunks retrieved</span>
+        <button type="button" onClick={handleNewResearch} disabled={isLoading} className="flex shrink-0 items-center gap-2 rounded-md border border-zinc-200 px-3 py-2 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-40">
+          <Plus size={14} />
+          <span className="hidden sm:inline">New chat</span>
+        </button>
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-7 px-4 py-6 sm:px-6">
+          {!isLoadingConversation && messages.length === 0 && !isLoading && (
+            <div className="flex min-h-80 flex-col items-center justify-center text-center">
+              <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-zinc-100">
+                <Sparkles size={28} className="text-zinc-700" />
               </div>
-              {result.sources.length > 0 ? (
-                <ol className="divide-y divide-zinc-200 rounded-md border border-zinc-200">
-                  {result.sources.map((source, index) => (
-                    <li key={source.chunk_id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
-                      <span className="text-[13px] text-zinc-900">
-                        {index + 1}. {source.source_label}
-                        <span className="text-xs text-zinc-500"> · Chunk {source.chunk_index + 1}</span>
-                      </span>
-                      <span className="text-xs text-zinc-500">Distance {source.distance.toFixed(4)}</span>
-                    </li>
-                  ))}
-                </ol>
-              ) : (
-                <p className="text-xs text-zinc-500">No source references were returned.</p>
-              )}
-            </>
-          ) : (
-            <p className="py-10 text-center text-sm text-zinc-500">
-              {isLoading
-                ? "Your answer will appear here."
-                : "Enter a research objective and run it to get an answer with source references."}
-            </p>
+              <h2 className="text-xl font-semibold tracking-tight text-zinc-900">What would you like to research?</h2>
+              <p className="mt-2 max-w-md text-sm leading-6 text-zinc-500">Ask questions about your organization&apos;s documents. Your AI research assistant will retrieve relevant information and provide source references.</p>
+              <div className="mt-6 flex flex-wrap justify-center gap-2">
+                {suggestions.map((suggestion) => (
+                  <button key={suggestion} type="button" onClick={() => setObjective(suggestion)} className="rounded-full border border-zinc-200 px-3 py-2 text-xs text-zinc-600 transition hover:border-zinc-400 hover:bg-zinc-50">
+                    {suggestion}
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
+          {isLoadingConversation && (
+            <div className="flex min-h-60 items-center justify-center gap-2 text-sm text-zinc-500">
+              <Loader2 size={17} className="animate-spin" />
+              Loading conversation...
+            </div>
+          )}
+          {messages.map((message) => {
+            const isUser = message.role === "user";
+            return (
+              <article key={message.id} className={`flex gap-3 ${isUser ? "justify-end" : "justify-start"}`}>
+                {!isUser && (
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-white">
+                    <Bot size={17} />
+                  </div>
+                )}
+                <div className={`min-w-0 max-w-[88%] ${isUser ? "flex flex-col items-end" : "flex-1"}`}>
+                  <div className={`mb-1.5 flex items-center gap-2 text-[11px] font-medium ${isUser ? "text-zinc-500" : "text-zinc-800"}`}>
+                    {isUser ? (
+                      <>
+                        You
+                        <User size={12} />
+                      </>
+                    ) : (
+                      "EIH Research Assistant"
+                    )}
+                  </div>
+                 <AssistantMessageContent content={message.content} />
+                  {!isUser && renderSources(message.sources)}
+                  {!isUser && (
+                    <button type="button" onClick={() => handleCopy(message)} className="mt-3 flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700">
+                      {copiedMessageId === message.id ? <Check size={13} /> : <Copy size={13} />}
+                      {copiedMessageId === message.id ? "Copied" : "Copy response"}
+                    </button>
+                  )}
+                </div>
+                {isUser && (
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-zinc-600">
+                    <User size={16} />
+                  </div>
+                )}
+              </article>
+            );
+          })}
+          {isLoading && (
+            <div className="flex gap-3">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-white">
+                <Bot size={17} />
+              </div>
+              <div className="pt-1">
+                <p className="text-xs font-semibold text-zinc-800">EIH Research Assistant</p>
+                <div className="mt-3 flex items-center gap-2 text-xs text-zinc-500">
+                  <Loader2 size={14} className="animate-spin" />
+                  Retrieving documents and generating your answer...
+                </div>
+              </div>
+            </div>
+          )}
+          <div ref={messagesEndRef} />
         </div>
       </div>
-      <Toast
-        message={toast.message}
-        type={toast.type}
-        isVisible={toast.isVisible}
-        onClose={() => setToast((previous) => ({ ...previous, isVisible: false }))}
-      />
+      <footer className="shrink-0 border-t border-zinc-200 bg-white px-4 py-2 sm:px-6">
+        <div className="mx-auto max-w-3xl">
+          <div className="rounded-xl border border-zinc-300 bg-white px-3 py-2 shadow-sm transition focus-within:border-zinc-500 focus-within:ring-2 focus-within:ring-zinc-100">
+            <textarea
+              ref={textareaRef}
+              value={objective}
+              onChange={handleObjectiveChange}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  handleResearch();
+                }
+              }}
+              placeholder="Ask anything about your knowledge base..."
+              rows={1}
+              maxLength={2000}
+              disabled={isLoading || isLoadingConversation}
+              className="max-h-32 min-h-8 w-full resize-none border-0 bg-transparent px-1 py-1.5 text-sm leading-5 text-zinc-900 outline-none placeholder:text-zinc-400 disabled:opacity-50"
+            />
+            <div className="flex items-center justify-between gap-3 border-t border-zinc-100 pt-2">
+              <div className="min-w-0">
+                <p className="truncate text-[10px] text-zinc-500">{knowledgeBaseName}</p>
+                <p className="text-[10px] text-zinc-400">{topK} retrieval chunks · Shift + Enter for new line</p>
+              </div>
+              <button type="button" onClick={handleResearch} disabled={isLoading || isLoadingConversation || objective.trim().length < 3} aria-label="Send research question" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-white transition hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-30">
+                {isLoading ? <Loader2 size={15} className="animate-spin" /> : <ArrowUp size={17} />}
+              </button>
+            </div>
+          </div>
+          <p className="mt-1 text-center text-[9px] text-zinc-400">AI-generated responses may contain inaccuracies. Verify important information against source documents.</p>
+        </div>
+      </footer>
+      <Toast message={toast.message} type={toast.type} isVisible={toast.isVisible} onClose={() => setToast((previous) => ({ ...previous, isVisible: false }))} />
     </section>
   );
 }
