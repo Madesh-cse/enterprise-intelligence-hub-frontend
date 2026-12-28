@@ -34,7 +34,7 @@ const navigation: { title: string; items: NavItem[] }[] = [
     items: [
       { label: "Overview", href: "/dashboard", icon: LayoutGrid },
       { label: "AI Assistant", href: "/dashboard/assistant", icon: MessageSquare },
-      { label: "Research Workspace", href: "/dashboard/research", icon: Compass },
+      { label: "Research Workspace", href: "/research-workspace", icon: Compass },
     ],
   },
   {
