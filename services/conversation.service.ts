@@ -33,7 +33,9 @@ export const deleteConversation = async ( conversationId: string): Promise<void>
 
 
 export const askConversation = async (conversationId: string,data: AskRequest): Promise<AskResponse> => {
-  const response = await api.post<AskResponse>( `/conversations/${conversationId}/ask`, data);
+  const response = await api.post<AskResponse>( `/conversations/${conversationId}/ask`, data,{
+    timeout: 120000, // 120 seconds
+  });
   return response.data;
 };
 
