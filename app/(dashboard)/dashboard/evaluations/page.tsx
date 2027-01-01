@@ -89,7 +89,7 @@ export default function EvaluationsPage() {
       return;
     }
     if (question.trim().length < 3) {
-      setError("Enter a question with at least 3 characters.");
+      setError("Enter a question with at least 3 characters");
       return;
     }
     try {
